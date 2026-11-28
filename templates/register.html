@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register — Spotify AI DJ Engine</title>
+    <link rel="stylesheet" href="/static/dj_studio.css">
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="site-nav" id="site-nav" aria-label="Primary Navigation"></nav>
+
+        <main class="auth-wrapper">
+            <section class="auth-card">
+                <h1>Create Your DJ Account</h1>
+                <p class="auth-subtitle">Personalize harmonic mixing preferences, favorite genres, and live studio presets.</p>
+
+                <div class="alert-banner" id="register-alert" role="alert"></div>
+
+                <form class="form-stack" id="register-form">
+                    <div class="form-row-2">
+                        <div class="form-field">
+                            <label for="reg-username">Username</label>
+                            <input id="reg-username" type="text" required minlength="3" placeholder="e.g. dj_kaelen">
+                        </div>
+                        <div class="form-field">
+                            <label for="reg-display">Display Name</label>
+                            <input id="reg-display" type="text" required placeholder="e.g. Kaelen Vance">
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="reg-email">Email Address</label>
+                        <input id="reg-email" type="email" required placeholder="you@example.com">
+                    </div>
+
+                    <div class="form-row-2">
+                        <div class="form-field">
+                            <label for="reg-password">Password (min 6 chars)</label>
+                            <input id="reg-password" type="password" required minlength="6" placeholder="Create password">
+                        </div>
+                        <div class="form-field">
+                            <label for="reg-genre">Favorite Genre</label>
+                            <select id="reg-genre">
+                                <option value="Melodic House">Melodic House</option>
+                                <option value="Deep House">Deep House</option>
+                                <option value="Peak Techno">Peak Techno</option>
+                                <option value="Synthwave">Synthwave</option>
+                                <option value="Nu-Disco">Nu-Disco</option>
+                                <option value="Lo-Fi Chill">Lo-Fi Chill</option>
+                                <option value="Neo-Soul">Neo-Soul</option>
+                                <option value="Drum & Bass">Drum &amp; Bass</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row-2">
+                        <div class="form-field">
+                            <label for="reg-color">Badge Accent Color</label>
+                            <select id="reg-color">
+                                <option value="#1db954">Spotify Emerald</option>
+                                <option value="#00d4ff">Electric Cyan</option>
+                                <option value="#ffb020">Warm Amber</option>
+                                <option value="#ff4d8d">Neon Rose</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="reg-bio">Short DJ Bio</label>
+                            <input id="reg-bio" type="text" placeholder="Late-night harmonic blends">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary" style="padding:11px;font-size:0.9rem;">Create Account</button>
+                </form>
+
+                <p class="auth-footer">
+                    Already registered? <a href="/login">Sign in here</a>
+                </p>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/site_nav.js"></script>
+    <script>
+        const regAlert = document.getElementById("register-alert");
+        document.getElementById("register-form").addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            regAlert.className = "alert-banner";
+
+            const payload = {
+                username: document.getElementById("reg-username").value,
+                display_name: document.getElementById("reg-display").value,
+                email: document.getElementById("reg-email").value,
+                password: document.getElementById("reg-password").value,
+                favorite_genre: document.getElementById("reg-genre").value,
+                avatar_color: document.getElementById("reg-color").value,
+                bio: document.getElementById("reg-bio").value,
+            };
+
+            const res = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                regAlert.textContent = data.error || "Registration failed.";
+                regAlert.className = "alert-banner error";
+                return;
+            }
+            window.location.href = "/profile";
+        });
+    </script>
+</body>
+</html>

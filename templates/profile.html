@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DJ Profile — Spotify AI DJ Engine</title>
+    <link rel="stylesheet" href="/static/dj_studio.css">
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="site-nav" id="site-nav" aria-label="Primary Navigation"></nav>
+
+        <section class="card page-header-card">
+            <div class="profile-hero" style="margin-bottom:0;">
+                <div class="profile-avatar-lg" id="prof-avatar">--</div>
+                <div>
+                    <h1 id="prof-display-title" style="font-size:1.35rem;">Loading Profile...</h1>
+                    <p id="prof-handle-meta" class="subtitle">@-- • --</p>
+                    <p id="prof-bio-text" style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px;"></p>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-primary" id="btn-launch-preset">Apply Default Vibe &amp; Open Studio</button>
+                <a class="btn-secondary" href="/analytics" style="text-decoration:none;">View Acoustic Lab</a>
+            </div>
+        </section>
+
+        <div class="profile-grid">
+            <!-- Left: Edit DJ Profile Preferences -->
+            <section class="card">
+                <div class="card-header">
+                    <span class="eyebrow">DJ ACCOUNT &amp; PREFERENCES</span>
+                    <span class="muted-label" id="prof-created">--</span>
+                </div>
+
+                <div class="alert-banner" id="prof-alert" style="margin-bottom:12px;"></div>
+
+                <form class="form-stack" id="profile-form">
+                    <div class="form-field">
+                        <label for="edit-display">Display Name</label>
+                        <input id="edit-display" type="text" required>
+                    </div>
+                    <div class="form-row-2">
+                        <div class="form-field">
+                            <label for="edit-genre">Favorite Genre</label>
+                            <select id="edit-genre"></select>
+                        </div>
+                        <div class="form-field">
+                            <label for="edit-preset">Default Vibe Preset</label>
+                            <select id="edit-preset"></select>
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label for="edit-color">Avatar Accent</label>
+                        <select id="edit-color">
+                            <option value="#1db954">Spotify Emerald</option>
+                            <option value="#00d4ff">Electric Cyan</option>
+                            <option value="#ffb020">Warm Amber</option>
+                            <option value="#ff4d8d">Neon Rose</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="edit-bio">DJ Bio</label>
+                        <textarea id="edit-bio" rows="3"></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary" style="padding:10px;">Save Profile Changes</button>
+                </form>
+            </section>
+
+            <!-- Right: Acoustic Taste DNA & Feedback History -->
+            <section class="card">
+                <div class="card-header">
+                    <span class="eyebrow">ACOUSTIC TASTE DNA &amp; ACTIVITY</span>
+                    <span class="badge-pill" id="dna-active-preset">--</span>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-tile">
+                        <span>Target Energy</span>
+                        <strong id="dna-energy">--%</strong>
+                    </div>
+                    <div class="kpi-tile">
+                        <span>Target Mood</span>
+                        <strong id="dna-valence" style="color:var(--cyan)">--%</strong>
+                    </div>
+                    <div class="kpi-tile">
+                        <span>Target Tempo</span>
+                        <strong id="dna-bpm" style="color:var(--amber)">-- BPM</strong>
+                    </div>
+                </div>
+
+                <h3 style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:8px;">Boosted Affinity Tracks</h3>
+                <div id="dna-boosted-list" class="catalog-list" style="max-height:130px;margin-bottom:14px;"></div>
+
+                <h3 style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:8px;">Recent Session History</h3>
+                <div id="dna-recent-list" class="catalog-list" style="max-height:150px;"></div>
+            </section>
+        </div>
+    </div>
+
+    <script src="/static/site_nav.js"></script>
+    <script>
+        let profileData = null;
+
+        async function loadProfile() {
+            const res = await fetch("/api/profile");
+            if (res.status === 401) {
+                window.location.href = "/login?next=/profile";
+                return;
+            }
+            profileData = await res.json();
+            const u = profileData.user;
+            const dna = profileData.taste_dna;
+
+            const initials = (u.display_name || u.username)
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((p) => p[0]?.toUpperCase() || "")
+                .join("");
+
+            const avatar = document.getElementById("prof-avatar");
+            avatar.textContent = initials;
+            avatar.style.background = u.avatar_color || "#1db954";
+
+            document.getElementById("prof-display-title").textContent = u.display_name;
+            document.getElementById("prof-handle-meta").textContent =
+                `@${u.username} • ${u.email} • Favorite: ${u.favorite_genre}`;
+            document.getElementById("prof-bio-text").textContent = u.bio || "No bio set yet.";
+            document.getElementById("prof-created").textContent = `Joined ${u.created_at}`;
+
+            document.getElementById("edit-display").value = u.display_name;
+            document.getElementById("edit-bio").value = u.bio || "";
+            document.getElementById("edit-color").value = u.avatar_color || "#1db954";
+
+            const genreSelect = document.getElementById("edit-genre");
+            genreSelect.innerHTML = "";
+            (profileData.genres || []).forEach((g) => {
+                const opt = document.createElement("option");
+                opt.value = g;
+                opt.textContent = g;
+                genreSelect.appendChild(opt);
+            });
+            genreSelect.value = u.favorite_genre;
+
+            const presetSelect = document.getElementById("edit-preset");
+            presetSelect.innerHTML = "";
+            (profileData.presets || []).forEach((p) => {
+                const opt = document.createElement("option");
+                opt.value = p.preset_id;
+                opt.textContent = p.name;
+                presetSelect.appendChild(opt);
+            });
+            presetSelect.value = u.default_preset_id;
+
+            document.getElementById("dna-active-preset").textContent = dna.active_preset;
+            document.getElementById("dna-energy").textContent = `${Math.round(dna.target_energy * 100)}%`;
+            document.getElementById("dna-valence").textContent = `${Math.round(dna.target_valence * 100)}%`;
+            document.getElementById("dna-bpm").textContent = `${Math.round(dna.target_bpm)} BPM`;
+
+            renderMiniTracks("dna-boosted-list", dna.boosted_tracks, "No boosted tracks yet — click Boost Vibe in DJ Studio.");
+            renderMiniTracks("dna-recent-list", dna.recent_tracks, "No recent playback history yet.");
+        }
+
+        function renderMiniTracks(containerId, tracks, emptyText) {
+            const box = document.getElementById(containerId);
+            box.innerHTML = "";
+            if (!tracks || tracks.length === 0) {
+                box.innerHTML = `<div class="muted-label" style="padding:8px 0;">${emptyText}</div>`;
+                return;
+            }
+            tracks.forEach((t) => {
+                const row = document.createElement("div");
+                row.className = "catalog-row";
+                row.innerHTML = `
+                    <div class="catalog-row-info">
+                        <div class="catalog-row-title">${t.title}</div>
+                        <div class="catalog-row-meta">${t.artist} • ${t.genre} • ${Math.round(t.bpm)} BPM • ${t.camelot_code}</div>
+                    </div>
+                    <span class="chip chip-green">${Math.round(t.energy * 100)}% Energy</span>
+                `;
+                box.appendChild(row);
+            });
+        }
+
+        document.getElementById("profile-form").addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            const alertEl = document.getElementById("prof-alert");
+            alertEl.className = "alert-banner";
+
+            const res = await fetch("/api/profile", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    display_name: document.getElementById("edit-display").value,
+                    favorite_genre: document.getElementById("edit-genre").value,
+                    default_preset_id: document.getElementById("edit-preset").value,
+                    avatar_color: document.getElementById("edit-color").value,
+                    bio: document.getElementById("edit-bio").value,
+                }),
+            });
+            if (res.ok) {
+                alertEl.textContent = "Profile updated successfully.";
+                alertEl.className = "alert-banner success";
+                await loadProfile();
+                if (typeof initSiteNav === "function") initSiteNav();
+            } else {
+                alertEl.textContent = "Failed to save profile.";
+                alertEl.className = "alert-banner error";
+            }
+        });
+
+        document.getElementById("btn-launch-preset").addEventListener("click", async () => {
+            const presetId = document.getElementById("edit-preset").value || "late-night-drive";
+            await fetch("/api/vibe/preset", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ preset_id: presetId }),
+            });
+            window.location.href = "/";
+        });
+
+        document.addEventListener("DOMContentLoaded", loadProfile);
+    </script>
+</body>
+</html>

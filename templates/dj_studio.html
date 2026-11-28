@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spotify AI DJ Engine — Real-Time Queue & Acoustic Intelligence</title>
+    <link rel="stylesheet" href="/static/dj_studio.css">
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="site-nav" id="site-nav" aria-label="Primary Navigation"></nav>
+        <!-- Top Studio Bar -->
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-orb" aria-hidden="true">
+                    <span class="orb-ring"></span>
+                    <span class="orb-core"></span>
+                </div>
+                <div>
+                    <h1>Spotify AI DJ Engine</h1>
+                    <p class="subtitle">Real-Time Queue &amp; Acoustic Intelligence Platform</p>
+                </div>
+            </div>
+
+            <div class="preset-strip" id="preset-strip" role="group" aria-label="Vibe Presets">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="topbar-actions">
+                <button type="button" class="pill-btn" id="btn-audio-synth" title="Toggle Web Audio beat synthesizer">
+                    <span class="dot"></span> Synth Audio: <strong id="synth-label">OFF</strong>
+                </button>
+                <button type="button" class="pill-btn" id="btn-voice-dj" title="Toggle AI DJ spoken commentary">
+                    AI Voice: <strong id="voice-label">OFF</strong>
+                </button>
+                <div class="sse-badge" id="sse-badge">
+                    <span class="live-dot"></span>
+                    <span id="sse-text">Connecting...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main 3-Column Studio Grid -->
+        <main class="studio-grid">
+            <!-- Left Column: Live Deck, AI DJ Commentary & Vibe Steering -->
+            <section class="column column-deck">
+                <article class="card deck-card">
+                    <div class="card-header">
+                        <span class="eyebrow">ACTIVE DECK • NOW PLAYING</span>
+                        <span class="badge-pill" id="deck-genre-badge">--</span>
+                    </div>
+
+                    <div class="deck-hero">
+                        <div class="vinyl-disc" id="vinyl-disc">
+                            <div class="vinyl-label" id="vinyl-label">
+                                <span id="deck-camelot">8A</span>
+                            </div>
+                        </div>
+                        <div class="deck-meta">
+                            <h2 id="deck-title">Loading...</h2>
+                            <p class="artist-name" id="deck-artist">--</p>
+                            <p class="album-name" id="deck-album">--</p>
+                            <div class="telemetry-chips">
+                                <span class="chip chip-green" id="deck-bpm">-- BPM</span>
+                                <span class="chip chip-cyan" id="deck-key">--</span>
+                                <span class="chip chip-amber" id="deck-energy">Energy --%</span>
+                                <span class="chip" id="deck-valence">Mood --%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Waveform Scrubber -->
+                    <div class="waveform-section">
+                        <div class="waveform-header">
+                            <span id="time-elapsed">0:00</span>
+                            <span class="crossfade-hint" id="crossfade-hint">Crossfade Zone: --s</span>
+                            <span id="time-total">0:00</span>
+                        </div>
+                        <canvas id="waveform-canvas" width="520" height="84" title="Click anywhere to seek"></canvas>
+                    </div>
+
+                    <!-- Deck Transport & Adaptive Feedback -->
+                    <div class="transport-bar">
+                        <button type="button" class="btn-primary" id="btn-play-pause">Play Mix</button>
+                        <button type="button" class="btn-secondary" id="btn-next-track">Mix Next</button>
+                        <button type="button" class="btn-danger" id="btn-adaptive-skip" title="Skip and steer AI away from this track">
+                            Adaptive Skip
+                        </button>
+                        <button type="button" class="btn-boost" id="btn-boost-deck" title="Boost this vibe in the queue">
+                            Boost Vibe
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Vibe Steering Controls -->
+                <article class="card steering-card">
+                    <div class="card-header">
+                        <span class="eyebrow">REAL-TIME VIBE STEERING</span>
+                        <span class="muted-label" id="active-vibe-name">Late Night Drive</span>
+                    </div>
+
+                    <div class="sliders-grid">
+                        <label class="slider-control">
+                            <div class="slider-label">
+                                <span>Target Energy</span>
+                                <strong id="val-energy">70%</strong>
+                            </div>
+                            <input type="range" id="slider-energy" min="10" max="95" value="70">
+                        </label>
+
+                        <label class="slider-control">
+                            <div class="slider-label">
+                                <span>Target Mood (Valence)</span>
+                                <strong id="val-valence">45%</strong>
+                            </div>
+                            <input type="range" id="slider-valence" min="10" max="95" value="45">
+                        </label>
+
+                        <label class="slider-control">
+                            <div class="slider-label">
+                                <span>Target Tempo (BPM)</span>
+                                <strong id="val-bpm">120 BPM</strong>
+                            </div>
+                            <input type="range" id="slider-bpm" min="80" max="172" value="120">
+                        </label>
+
+                        <label class="slider-control">
+                            <div class="slider-label">
+                                <span>Harmonic Strictness</span>
+                                <strong id="val-harmonic">50%</strong>
+                            </div>
+                            <input type="range" id="slider-harmonic" min="15" max="65" value="50">
+                        </label>
+                    </div>
+                </article>
+
+                <!-- AI DJ X Commentary Feed -->
+                <article class="card commentary-card">
+                    <div class="card-header">
+                        <span class="eyebrow">AI DJ "X" LIVE COMMENTARY</span>
+                        <span class="muted-label">Telemetry-Grounded</span>
+                    </div>
+                    <div class="commentary-feed" id="commentary-feed">
+                        <!-- Populated dynamically -->
+                    </div>
+                </article>
+            </section>
+
+            <!-- Center Column: Real-Time Adaptive Queue & Transition Bridges -->
+            <section class="column column-queue">
+                <article class="card queue-card">
+                    <div class="card-header">
+                        <div>
+                            <span class="eyebrow">REAL-TIME INTELLIGENT QUEUE</span>
+                            <p class="queue-subtitle">Chain-coherent harmonic &amp; BPM optimization</p>
+                        </div>
+                        <div class="queue-header-actions">
+                            <span class="fit-kpi" id="avg-fit-kpi">Avg Fit: --%</span>
+                            <button type="button" class="btn-ghost" id="btn-regen-queue">Re-Optimize</button>
+                        </div>
+                    </div>
+
+                    <div class="queue-list" id="queue-list">
+                        <!-- Populated dynamically -->
+                    </div>
+                </article>
+            </section>
+
+            <!-- Right Column: Acoustic Intelligence Visuals & Catalog Explorer -->
+            <section class="column column-intel">
+                <article class="card visuals-card">
+                    <div class="card-header">
+                        <span class="eyebrow">ACOUSTIC INTELLIGENCE TELEMETRY</span>
+                        <span class="muted-label" id="next-strategy-label">EQ Strategy</span>
+                    </div>
+                    <div class="charts-pair">
+                        <div class="chart-box">
+                            <h3>Mood &amp; Energy Trajectory</h3>
+                            <canvas id="scatter-canvas" width="320" height="210"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <h3>6-Axis Transition Radar</h3>
+                            <canvas id="radar-canvas" width="320" height="210"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-legend">
+                        <span><i class="swatch sw-green"></i> Now Playing</span>
+                        <span><i class="swatch sw-cyan"></i> Next Up</span>
+                        <span><i class="swatch sw-amber"></i> Target Vibe</span>
+                    </div>
+                </article>
+
+                <article class="card catalog-card">
+                    <div class="card-header">
+                        <span class="eyebrow">CATALOG &amp; TRANSITION INSPECTOR</span>
+                        <span class="muted-label" id="catalog-count">24 tracks</span>
+                    </div>
+                    <div class="catalog-filters">
+                        <input type="search" id="catalog-search" placeholder="Search track, artist, key (e.g. 8A)...">
+                        <select id="catalog-genre">
+                            <option value="all">All Genres</option>
+                        </select>
+                    </div>
+                    <div class="catalog-list" id="catalog-list">
+                        <!-- Populated dynamically -->
+                    </div>
+                </article>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/site_nav.js"></script>
+    <script src="/static/dj_studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log In — Spotify AI DJ Engine</title>
+    <link rel="stylesheet" href="/static/dj_studio.css">
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="site-nav" id="site-nav" aria-label="Primary Navigation"></nav>
+
+        <main class="auth-wrapper">
+            <section class="auth-card">
+                <h1>Sign In to AI DJ Studio</h1>
+                <p class="auth-subtitle">Access your DJ profile, acoustic taste DNA, and saved vibe presets.</p>
+
+                <div class="alert-banner" id="login-alert" role="alert"></div>
+
+                <form class="form-stack" id="login-form">
+                    <div class="form-field">
+                        <label for="login-identifier">Username or Email</label>
+                        <input id="login-identifier" type="text" required placeholder="dj_demo or demo@spotifyaidj.local">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="login-password">Password</label>
+                        <input id="login-password" type="password" required placeholder="Enter your password">
+                    </div>
+
+                    <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;color:var(--text-secondary);">
+                        <input id="login-apply-preset" type="checkbox" checked>
+                        Load my default vibe preset into the studio deck on sign-in
+                    </label>
+
+                    <button type="submit" class="btn-primary" style="padding:11px;font-size:0.9rem;">Sign In</button>
+                </form>
+
+                <div class="demo-callout">
+                    <div>
+                        <strong>Demo DJ Account</strong><br>
+                        <code>dj_demo</code> / <code>password123</code>
+                    </div>
+                    <button type="button" class="btn-boost" id="btn-demo-fill">Use Demo</button>
+                </div>
+
+                <p class="auth-footer">
+                    New to Spotify AI DJ Engine? <a href="/register">Create an account</a>
+                </p>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/site_nav.js"></script>
+    <script>
+        const alertBox = document.getElementById("login-alert");
+        const nextUrl = new URLSearchParams(window.location.search).get("next") || "/profile";
+
+        async function submitLogin(identifier, password, applyPreset) {
+            alertBox.className = "alert-banner";
+            const res = await fetch("/api/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    identifier,
+                    password,
+                    apply_default_preset: applyPreset,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                alertBox.textContent = data.error || "Sign-in failed.";
+                alertBox.className = "alert-banner error";
+                return;
+            }
+            window.location.href = nextUrl;
+        }
+
+        document.getElementById("login-form").addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            await submitLogin(
+                document.getElementById("login-identifier").value,
+                document.getElementById("login-password").value,
+                document.getElementById("login-apply-preset").checked
+            );
+        });
+
+        document.getElementById("btn-demo-fill").addEventListener("click", async () => {
+            document.getElementById("login-identifier").value = "dj_demo";
+            document.getElementById("login-password").value = "password123";
+            await submitLogin("dj_demo", "password123", true);
+        });
+    </script>
+</body>
+</html>

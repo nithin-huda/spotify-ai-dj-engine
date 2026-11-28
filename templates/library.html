@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Library — Spotify AI DJ Engine</title>
+    <link rel="stylesheet" href="/static/dj_studio.css">
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="site-nav" id="site-nav" aria-label="Primary Navigation"></nav>
+
+        <section class="card page-header-card">
+            <div>
+                <span class="eyebrow">ACOUSTIC CATALOG EXPLORER</span>
+                <h1 style="font-size:1.35rem;margin-top:2px;">Full Track Library</h1>
+                <p class="subtitle">Inspect BPM, Camelot harmonic keys, and deck compatibility across all catalog tracks.</p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <input type="search" id="lib-search" placeholder="Search title, artist, key (e.g. 8A)..." style="background:var(--bg-elevated);border:1px solid var(--border-subtle);color:var(--text-primary);border-radius:8px;padding:8px 12px;width:240px;">
+                <select id="lib-genre" style="background:var(--bg-elevated);border:1px solid var(--border-subtle);color:var(--text-primary);border-radius:8px;padding:8px 12px;">
+                    <option value="all">All Genres</option>
+                </select>
+                <a href="/" class="btn-primary" style="text-decoration:none;">Open DJ Studio</a>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Track &amp; Artist</th>
+                            <th>Genre</th>
+                            <th>BPM</th>
+                            <th>Camelot / Key</th>
+                            <th>Energy</th>
+                            <th>Mood</th>
+                            <th>Deck Fit</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lib-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="toast-msg" id="lib-toast"></div>
+
+    <script src="/static/site_nav.js"></script>
+    <script>
+        function showToast(message) {
+            const toast = document.getElementById("lib-toast");
+            toast.textContent = message;
+            toast.style.display = "block";
+            setTimeout(() => { toast.style.display = "none"; }, 2200);
+        }
+
+        async function loadLibrary(populateGenres = false) {
+            const q = document.getElementById("lib-search").value.trim();
+            const genre = document.getElementById("lib-genre").value;
+            const params = new URLSearchParams();
+            if (genre && genre !== "all") params.set("genre", genre);
+            if (q) params.set("q", q);
+
+            const res = await fetch(`/api/catalog?${params.toString()}`);
+            const data = await res.json();
+
+            if (populateGenres && Array.isArray(data.genres)) {
+                const select = document.getElementById("lib-genre");
+                data.genres.forEach((g) => {
+                    const opt = document.createElement("option");
+                    opt.value = g;
+                    opt.textContent = g;
+                    select.appendChild(opt);
+                });
+            }
+
+            const tbody = document.getElementById("lib-tbody");
+            tbody.innerHTML = "";
+            (data.tracks || []).forEach((t) => {
+                const fit = t.fit_from_deck ? Math.round(t.fit_from_deck.compatibility_score) : 0;
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>
+                        <strong>${t.title}</strong><br>
+                        <span class="muted-label">${t.artist} • ${t.album}</span>
+                    </td>
+                    <td><span class="badge-pill">${t.genre}</span></td>
+                    <td>${Math.round(t.bpm)}</td>
+                    <td><span class="chip chip-cyan">${t.camelot_code}</span> ${t.key_label}</td>
+                    <td>${Math.round(t.energy * 100)}%</td>
+                    <td>${Math.round(t.valence * 100)}%</td>
+                    <td><strong style="color:var(--spotify-green)">${fit}%</strong></td>
+                    <td>
+                        <div style="display:flex;gap:6px;">
+                            <button type="button" class="btn-ghost" data-act="queue">Queue Next</button>
+                            <button type="button" class="btn-primary" style="padding:5px 10px;font-size:0.73rem;" data-act="load">Load Deck</button>
+                        </div>
+                    </td>
+                `;
+                tr.querySelector('[data-act="queue"]').addEventListener("click", async () => {
+                    await fetch("/api/queue/inject", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ track_id: t.track_id, position: 0 }),
+                    });
+                    showToast(`Queued '${t.title}' next.`);
+                });
+                tr.querySelector('[data-act="load"]').addEventListener("click", async () => {
+                    await fetch("/api/deck/load", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ track_id: t.track_id }),
+                    });
+                    showToast(`Loaded '${t.title}' onto active deck.`);
+                    loadLibrary(false);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById("lib-search").addEventListener("input", () => loadLibrary(false));
+        document.getElementById("lib-genre").addEventListener("change", () => loadLibrary(false));
+        document.addEventListener("DOMContentLoaded", () => loadLibrary(true));
+    </script>
+</body>
+</html>

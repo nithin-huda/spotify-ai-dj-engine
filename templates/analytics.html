@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acoustic Lab — Spotify AI DJ Engine</title>
+    <link rel="stylesheet" href="/static/dj_studio.css">
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="site-nav" id="site-nav" aria-label="Primary Navigation"></nav>
+
+        <section class="card page-header-card">
+            <div>
+                <span class="eyebrow">CAMELOT WHEEL &amp; TRANSITION MATRIX</span>
+                <h1 style="font-size:1.35rem;margin-top:2px;">Acoustic Intelligence Lab</h1>
+                <p class="subtitle">Inspect pairwise transition compatibility, genre acoustic distributions, and SQLite feedback logs.</p>
+            </div>
+            <a href="/" class="btn-primary" style="text-decoration:none;">Back to Live Studio</a>
+        </section>
+
+        <div class="analytics-grid">
+            <section class="card">
+                <div class="card-header">
+                    <span class="eyebrow">8×8 HARMONIC &amp; BPM TRANSITION HEATMAP</span>
+                    <span class="muted-label">Compatibility %</span>
+                </div>
+                <div class="data-table-wrap">
+                    <table class="heatmap-table" id="heatmap-table"></table>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <span class="eyebrow">PAIRWISE TRANSITION INSPECTOR</span>
+                    <span class="muted-label">Live Calculator</span>
+                </div>
+                <div class="form-stack">
+                    <div class="form-field">
+                        <label for="calc-source">Outgoing Track</label>
+                        <select id="calc-source"></select>
+                    </div>
+                    <div class="form-field">
+                        <label for="calc-target">Incoming Track</label>
+                        <select id="calc-target"></select>
+                    </div>
+                    <div class="kpi-grid" id="calc-result" style="margin-top:6px;">
+                        <div class="kpi-tile"><span>Overall Fit</span><strong id="res-fit">--%</strong></div>
+                        <div class="kpi-tile"><span>Harmonic</span><strong id="res-harm" style="color:var(--cyan)">--%</strong></div>
+                        <div class="kpi-tile"><span>Crossfade</span><strong id="res-fade" style="color:var(--amber)">--s</strong></div>
+                    </div>
+                    <p id="res-strategy" class="subtitle" style="font-size:0.84rem;color:var(--text-primary);"></p>
+                </div>
+            </section>
+        </div>
+
+        <div class="analytics-grid">
+            <section class="card">
+                <div class="card-header">
+                    <span class="eyebrow">GENRE ACOUSTIC BREAKDOWN</span>
+                    <span class="muted-label">Catalog Averages</span>
+                </div>
+                <div class="data-table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Genre</th>
+                                <th>Tracks</th>
+                                <th>Avg BPM</th>
+                                <th>Avg Energy</th>
+                                <th>Avg Mood</th>
+                                <th>Danceability</th>
+                            </tr>
+                        </thead>
+                        <tbody id="genre-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <span class="eyebrow">SQLITE FEEDBACK AUDIT LOG</span>
+                    <span class="muted-label">Adaptive Steering Events</span>
+                </div>
+                <div id="audit-list" class="catalog-list"></div>
+            </section>
+        </div>
+    </div>
+
+    <script src="/static/site_nav.js"></script>
+    <script>
+        async function loadAnalytics() {
+            const [overviewRes, catRes] = await Promise.all([
+                fetch("/api/analytics/overview"),
+                fetch("/api/catalog"),
+            ]);
+            const overview = await overviewRes.json();
+            const catalog = await catRes.json();
+
+            renderHeatmap(overview.matrix || []);
+            renderGenreTable(overview.genre_summary || []);
+            renderAudit(overview.feedback_history || []);
+            setupCalculator(catalog.tracks || []);
+        }
+
+        function renderHeatmap(rows) {
+            const table = document.getElementById("heatmap-table");
+            if (!rows.length) return;
+            let html = "<thead><tr><th>From \\ To</th>";
+            rows.forEach((r) => {
+                html += `<th title="${r.title}">${r.camelot_code}<br><span style="color:var(--text-muted)">${Math.round(r.bpm)}</span></th>`;
+            });
+            html += "</tr></thead><tbody>";
+
+            rows.forEach((row) => {
+                html += `<tr><th class="row-hdr" title="${row.title}">${row.title} (${row.camelot_code})</th>`;
+                row.cells.forEach((cell) => {
+                    const alpha = Math.max(0.12, cell.score / 110);
+                    const bg = cell.score >= 85
+                        ? `rgba(29, 185, 84, ${alpha})`
+                        : cell.score >= 65
+                            ? `rgba(0, 212, 255, ${alpha * 0.7})`
+                            : `rgba(255, 91, 110, 0.2)`;
+                    html += `<td style="background:${bg}" title="${cell.relation}">${Math.round(cell.score)}%</td>`;
+                });
+                html += "</tr>";
+            });
+            html += "</tbody>";
+            table.innerHTML = html;
+        }
+
+        function renderGenreTable(genres) {
+            const tbody = document.getElementById("genre-tbody");
+            tbody.innerHTML = "";
+            genres.forEach((g) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><strong>${g.genre}</strong></td>
+                    <td>${g.count}</td>
+                    <td>${g.avg_bpm}</td>
+                    <td>${Math.round(g.avg_energy * 100)}%</td>
+                    <td>${Math.round(g.avg_valence * 100)}%</td>
+                    <td>${Math.round(g.avg_danceability * 100)}%</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderAudit(events) {
+            const box = document.getElementById("audit-list");
+            box.innerHTML = "";
+            if (!events.length) {
+                box.innerHTML = '<div class="muted-label">No skip or boost feedback events recorded yet.</div>';
+                return;
+            }
+            events.forEach((ev) => {
+                const row = document.createElement("div");
+                row.className = "catalog-row";
+                row.innerHTML = `
+                    <div class="catalog-row-info">
+                        <div class="catalog-row-title">${ev.action.toUpperCase()} • ${ev.track_id}</div>
+                        <div class="catalog-row-meta">Steered Target → Energy ${Math.round(ev.target_energy * 100)}% • Mood ${Math.round(ev.target_valence * 100)}% • ${ev.target_bpm} BPM</div>
+                    </div>
+                    <span class="muted-label">${ev.created_at}</span>
+                `;
+                box.appendChild(row);
+            });
+        }
+
+        function setupCalculator(tracks) {
+            const srcSel = document.getElementById("calc-source");
+            const dstSel = document.getElementById("calc-target");
+            tracks.forEach((t) => {
+                const label = `${t.title} (${t.camelot_code} • ${Math.round(t.bpm)} BPM)`;
+                srcSel.add(new Option(label, t.track_id));
+                dstSel.add(new Option(label, t.track_id));
+            });
+            if (tracks.length > 1) {
+                dstSel.selectedIndex = 1;
+            }
+
+            const compute = async () => {
+                const res = await fetch(
+                    `/api/analytics/compatibility?source=${srcSel.value}&target=${dstSel.value}`
+                );
+                const plan = await res.json();
+                document.getElementById("res-fit").textContent = `${plan.compatibility_score}%`;
+                document.getElementById("res-harm").textContent = `${plan.harmonic_score}%`;
+                document.getElementById("res-fade").textContent = `${plan.crossfade_sec}s`;
+                document.getElementById("res-strategy").textContent =
+                    `${plan.harmonic_relation} • ${plan.bpm_ratio_mode} • ${plan.eq_strategy}`;
+            };
+
+            srcSel.addEventListener("change", compute);
+            dstSel.addEventListener("change", compute);
+            compute();
+        }
+
+        document.addEventListener("DOMContentLoaded", loadAnalytics);
+    </script>
+</body>
+</html>

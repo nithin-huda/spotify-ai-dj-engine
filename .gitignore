@@ -1,0 +1,22 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local runtime SQLite database
+*.db
+*.sqlite
+*.sqlite3
+
+# Virtual environments & env files
+.venv/
+venv/
+ENV/
+.env
+
+# IDE & OS artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Todo App</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>My Tasks</h1>
+        </header>
+
+        <form action="{{ url_for('add') }}" method="POST" class="add-todo-form">
+            <input type="text" name="todo" placeholder="What needs to be done?" required autocomplete="off">
+            <button type="submit">Add Task</button>
+        </form>
+
+        <ul class="todo-list">
+            {% for todo in todos %}
+            <li class="todo-item {% if todo.completed %}completed{% endif %}">
+                <div class="todo-content">
+                    <a href="{{ url_for('toggle', todo_id=todo.id) }}" class="toggle-btn">
+                        {% if todo.completed %}
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="checked"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        {% else %}
+                            <div class="circle"></div>
+                        {% endif %}
+                    </a>
+                    <span class="task-text">{{ todo.task }}</span>
+                </div>
+                <a href="{{ url_for('delete', todo_id=todo.id) }}" class="delete-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </a>
+            </li>
+            {% else %}
+            <li class="empty-state">No tasks yet. Enjoy your day!</li>
+            {% endfor %}
+        </ul>
+    </div>
+</body>
+</html>
